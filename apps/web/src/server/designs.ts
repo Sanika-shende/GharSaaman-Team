@@ -10,7 +10,15 @@ type UserRow = typeof schema.users.$inferSelect;
 export async function loadProject(projectId: string, user: UserRow | null) {
   const project = await db.query.projects.findFirst({ where: eq(schema.projects.id, projectId) });
   if (!project) throw new HttpError(404, 'Project not found');
-  if (!user || (project.ownerId !== user.id && user.role !== 'ADMIN')) throw new HttpError(404, 'Project not found');
+  if (!user) throw new HttpError(401, 'Please log in');
+
+  const isOwner = project.ownerId === user.id || user.role === 'ADMIN';
+  if (!isOwner) {
+    const owner = await db.query.users.findFirst({ where: eq(schema.users.id, project.ownerId) });
+    if (!owner || owner.phone !== user.phone) {
+      throw new HttpError(404, 'Project not found');
+    }
+  }
   return { project, plan: json<HomePlan>(project.plan, { version: 1, walls: [], rooms: [] }) };
 }
 
@@ -19,7 +27,13 @@ export async function loadDesign(designId: string, user: UserRow | null, opts: {
   if (!design) throw new HttpError(404, 'Design not found');
   const project = (await db.query.projects.findFirst({ where: eq(schema.projects.id, design.projectId) }))!;
   const shared = opts.shareToken && design.shareToken === opts.shareToken;
-  const owner = !!user && (project.ownerId === user.id || user.role === 'ADMIN');
+  let owner = !!user && (project.ownerId === user.id || user.role === 'ADMIN');
+  if (!owner && user) {
+    const projOwner = await db.query.users.findFirst({ where: eq(schema.users.id, project.ownerId) });
+    if (projOwner && projOwner.phone === user.phone) {
+      owner = true;
+    }
+  }
   if (!owner && !shared) throw new HttpError(404, 'Design not found');
   return {
     design,

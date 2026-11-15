@@ -1,6 +1,7 @@
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, or } from 'drizzle-orm';
 import { z } from 'zod';
-import { PLAN_TEMPLATES, emptyPlan, singleRoomPlan, type HomePlan } from '@gs/room-model';
+import { PLAN_TEMPLATES, autoDesign, emptyPlan, singleRoomPlan, type HomePlan } from '@gs/room-model';
+import { catalogueLite } from '@/server/catalog';
 import { db, schema } from '@/server/db';
 import { body, HttpError, ok, route } from '@/server/http';
 import { requireUser } from '@/server/session';
@@ -26,7 +27,7 @@ const create = z.object({
 });
 
 export const POST = route(async (req) => {
-  const u = await requireUser();
+  let u = await requireUser();
   const d = await body(req, create);
   let plan: HomePlan;
   if (d.source === 'template') {
@@ -46,37 +47,68 @@ export const POST = route(async (req) => {
     if (!c || c.designerId !== u.id) throw new HttpError(404, 'Client not found');
   }
 
-  // Ensure owner exists in users table (guarantees foreign key constraints never fail in demo mode)
+  // Ensure owner exists in users table (guarantees foreign key constraints never fail)
   try {
-    const existingUser = await db.query.users.findFirst({ where: eq(schema.users.id, u.id) });
-    if (!existingUser) {
-      await db.insert(schema.users).values({
-        id: u.id,
-        phone: u.phone || '9999999999',
-        name: u.name || 'Demo User',
-        role: u.role || 'CUSTOMER',
-      });
-    }
-  } catch {}
-
-  try {
-    const [p] = await db.insert(schema.projects).values({ ownerId: u.id, name: d.name, plan: JSON.stringify(plan), clientId: d.clientId ?? null }).returning();
-    return ok({ project: p });
-  } catch (err) {
-    // If insertion failed, fallback to returning an in-memory project record so demo workflow never crashes
-    return ok({
-      project: {
-        id: 'proj-' + Math.random().toString(36).slice(2, 10),
-        ownerId: u.id,
-        name: d.name,
-        plan: JSON.stringify(plan),
-        clientId: d.clientId ?? null,
-        coverUrl: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      },
+    const existingUser = await db.query.users.findFirst({
+      where: or(eq(schema.users.id, u.id), eq(schema.users.phone, u.phone || '')),
     });
+    if (existingUser) {
+      u = existingUser;
+    } else {
+      const [inserted] = await db
+        .insert(schema.users)
+        .values({
+          id: u.id,
+          phone: u.phone || '9999999999',
+          name: u.name || 'Demo User',
+          role: u.role || 'CUSTOMER',
+        })
+        .returning();
+      if (inserted) u = inserted;
+    }
+  } catch (err) {
+    console.error('Error ensuring user in POST /api/projects:', err);
   }
+
+  const [p] = await db
+    .insert(schema.projects)
+    .values({
+      ownerId: u.id,
+      name: d.name,
+      plan: JSON.stringify(plan),
+      clientId: d.clientId ?? null,
+    })
+    .returning();
+
+  let initialDesignId: string | undefined;
+  if (d.source === 'room' && plan.rooms[0]) {
+    try {
+      const room = plan.rooms[0];
+      const products = await catalogueLite();
+      const scene = autoDesign({
+        plan,
+        roomId: room.id,
+        products,
+        style: 'modern-indian',
+        budget: 'mid',
+        furnish: true,
+      });
+      const [dRow] = await db
+        .insert(schema.designs)
+        .values({
+          projectId: p.id,
+          roomId: room.id,
+          name: `${room.name} – Fresh Design`,
+          scene: JSON.stringify(scene),
+        })
+        .returning();
+      initialDesignId = dRow?.id;
+    } catch (err) {
+      console.error('Failed to auto-create design for room:', err);
+    }
+  }
+
+  return ok({ project: p, designId: initialDesignId });
 });
 
 export const dynamic = 'force-dynamic';

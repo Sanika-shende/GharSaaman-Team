@@ -154,12 +154,12 @@ async function main() {
   const [admin, sellerUser, seller2User, seller3User, designer, customer] = await db
     .insert(schema.users)
     .values([
-      { phone: '9999999999', name: 'Admin', role: 'ADMIN' },
-      { phone: '9888888888', name: 'Rohit (GharSaaman Originals)', role: 'SELLER' },
+      { id: '96f3c0a59f4742e9b84917e6', phone: '9999999999', name: 'Admin', role: 'ADMIN' },
+      { id: '0d8e78673ec64cb28b48141f', phone: '9888888888', name: 'Rohit (GharSaaman Originals)', role: 'SELLER' },
       { phone: '9888888881', name: 'Walnut & Co.', role: 'SELLER' },
       { phone: '9888888882', name: 'Jaipur Lights', role: 'SELLER' },
-      { phone: '9777777777', name: 'Meera Interiors', role: 'DESIGNER', email: 'meera@example.com' },
-      { phone: '9666666666', name: 'Priya Sharma', role: 'CUSTOMER', email: 'priya@example.com' },
+      { id: '4c36f84fc7714bf9ba524793', phone: '9777777777', name: 'Meera Interiors', role: 'DESIGNER', email: 'meera@example.com' },
+      { id: '606fcf0bdafa42f88eb4f85b', phone: '9666666666', name: 'Priya Sharma', role: 'CUSTOMER', email: 'priya@example.com' },
     ])
     .returning();
   void admin;

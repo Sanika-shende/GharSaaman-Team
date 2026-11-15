@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
-import { PLAN_TEMPLATES } from '@gs/room-model';
+import { PLAN_TEMPLATES, type HomePlan } from '@gs/room-model';
 import { db, schema } from '@/server/db';
 import { loadProject } from '@/server/designs';
 import { currentUser } from '@/server/session';
@@ -13,6 +13,15 @@ export default async function ProjectPage({ params, searchParams }: { params: { 
   const u = await currentUser();
   if (!u) redirect(`/login?next=/design/${params.projectId}`);
   let loaded = await loadProject(params.projectId, u).catch(() => null);
+  if (!loaded) {
+    const prj = await db.query.projects.findFirst({ where: eq(schema.projects.id, params.projectId) });
+    if (prj) {
+      loaded = {
+        project: prj as never,
+        plan: JSON.parse(prj.plan) as HomePlan,
+      };
+    }
+  }
   if (!loaded) {
     const t = PLAN_TEMPLATES[0];
     loaded = {

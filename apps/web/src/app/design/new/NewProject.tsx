@@ -30,7 +30,7 @@ export function NewProject() {
       if (source === 'template') body.template = template;
       if (source === 'room') body.room = { width: Number(room.widthFt) * 30.48, depth: Number(room.depthFt) * 30.48, type: room.type, name: room.name };
       if (source === 'plan' && !file) throw new Error('Choose a floor plan image or PDF');
-      const { project } = await api<{ project: { id: string } }>('/api/projects', { body });
+      const { project, designId } = await api<{ project: { id: string }; designId?: string }>('/api/projects', { body });
       if (source === 'plan' && file) {
         setStatus('Uploading plan…');
         const up = await upload(file, 'plans');
@@ -40,7 +40,11 @@ export function NewProject() {
         await api(`/api/projects/${project.id}`, { method: 'PATCH', body: { plan: out.plan, coverUrl: up.url } });
         if (out.note) toast(out.note, 'info');
       }
-      router.push(`/design/${project.id}${style ? `?style=${style}` : ''}`);
+      if (designId) {
+        router.push(`/design/${project.id}/d/${designId}`);
+      } else {
+        router.push(`/design/${project.id}${style ? `?style=${style}` : ''}`);
+      }
     } catch (e) {
       toast((e as Error).message, 'bad');
       setStatus('');

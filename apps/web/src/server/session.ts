@@ -1,6 +1,6 @@
 import { jwtVerify, SignJWT } from 'jose';
 import { cookies } from 'next/headers';
-import { eq } from 'drizzle-orm';
+import { eq, or } from 'drizzle-orm';
 import { config } from './config';
 import { db, schema } from './db';
 import { HttpError } from './http';
@@ -119,27 +119,38 @@ export async function currentUser() {
 
   if (demoRole && DEMO_USER_MAP[demoRole]) {
     const preset = DEMO_USER_MAP[demoRole];
-    const userObj = {
+    const targetPhone = demoPhone || preset.phone;
+    // Check if user already exists in DB by phone or ID
+    try {
+      const existing = await db.query.users.findFirst({
+        where: or(eq(schema.users.phone, targetPhone), eq(schema.users.id, preset.id)),
+      });
+      if (existing) {
+        return existing;
+      }
+      const [inserted] = await db
+        .insert(schema.users)
+        .values({
+          id: preset.id,
+          phone: targetPhone,
+          name: demoName || preset.name,
+          role: (demoRole as Role) || 'CUSTOMER',
+          email: demoEmail || preset.email,
+        })
+        .returning();
+      if (inserted) return inserted;
+    } catch (e) {
+      console.error('Error ensuring demo user in db:', e);
+    }
+
+    return {
       id: preset.id,
       name: demoName || preset.name,
-      phone: demoPhone || preset.phone,
+      phone: targetPhone,
       email: demoEmail || preset.email,
       role: demoRole as Role,
       createdAt: new Date(),
     };
-    // Ensure user row exists in SQLite to satisfy foreign key constraints
-    try {
-      const existing = await db.query.users.findFirst({ where: eq(schema.users.id, userObj.id) });
-      if (!existing) {
-        await db.insert(schema.users).values({
-          id: userObj.id,
-          phone: userObj.phone,
-          name: userObj.name,
-          role: userObj.role,
-        });
-      }
-    } catch {}
-    return userObj;
   }
 
   const s = await getSession();
