@@ -152,7 +152,9 @@ export function PlanEditor({ plan, onChange, selection, onSelect, backgroundUrl,
     const p = toPlan(e);
     if (tool === 'pan' || (tool === 'select' && (e.target as Element).getAttribute('data-bg') === '1') || e.button === 1) {
       panRef.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
-      (e.target as Element).setPointerCapture?.(e.pointerId);
+      try {
+        (e.target as Element).setPointerCapture?.(e.pointerId);
+      } catch {}
       if (tool === 'select') onSelect(null);
       return;
     }
@@ -168,12 +170,15 @@ export function PlanEditor({ plan, onChange, selection, onSelect, backgroundUrl,
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
-    if (panRef.current) {
+    const pan = panRef.current;
+    if (pan) {
       if (!svg.current) return;
       const r = svg.current.getBoundingClientRect();
       if (!r.width || !r.height) return;
       const s = Math.max(view.w / r.width, view.h / r.height);
-      setView((v) => ({ ...v, x: panRef.current!.vx - (e.clientX - panRef.current!.x) * s, y: panRef.current!.vy - (e.clientY - panRef.current!.y) * s }));
+      const nextX = pan.vx - (e.clientX - pan.x) * s;
+      const nextY = pan.vy - (e.clientY - pan.y) * s;
+      setView((v) => ({ ...v, x: nextX, y: nextY }));
       return;
     }
     const p = toPlan(e);
@@ -259,6 +264,7 @@ export function PlanEditor({ plan, onChange, selection, onSelect, backgroundUrl,
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
           onWheel={onWheel}
           onDoubleClick={() => tool === 'room' && draft.length >= 3 && finishPolygon(draft)}
         >

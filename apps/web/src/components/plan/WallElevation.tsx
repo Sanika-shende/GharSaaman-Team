@@ -67,7 +67,9 @@ export function WallElevation({ wall, height, coverage, onWallChange, onCoverage
   const start = (d: Drag) => (e: React.PointerEvent) => {
     if (!editable) return;
     e.stopPropagation();
-    (e.target as Element).setPointerCapture(e.pointerId);
+    try {
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+    } catch {}
     setDrag(d);
   };
 
@@ -118,7 +120,9 @@ export function WallElevation({ wall, height, coverage, onWallChange, onCoverage
                     className={m === 't' ? 'cursor-ns-resize' : 'cursor-ew-resize'}
                     onPointerDown={(e) => {
                       e.stopPropagation();
-                      (e.target as Element).setPointerCapture(e.pointerId);
+                      try {
+                        (e.target as Element).setPointerCapture?.(e.pointerId);
+                      } catch {}
                       const p = toWall(e);
                       setDrag({ kind: 'cov', mode: m, start: { x: p.x, y: p.up }, c0: coverage });
                     }}
