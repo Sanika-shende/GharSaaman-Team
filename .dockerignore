@@ -1,0 +1,8 @@
+**/node_modules
+**/.next
+**/*.db
+**/.env
+apps/web/uploads
+services/ai/.venv
+**/__pycache__
+.git

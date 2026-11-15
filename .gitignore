@@ -1,0 +1,17 @@
+node_modules
+.next
+*.db
+*.db-journal
+.env
+apps/web/uploads
+__pycache__
+.venv
+.pytest_cache
+playwright-report
+test-results
+services/ai/.env
+apps/web/test/e2e/shots
+
+.vercel
+.env*
+cloudflared.exe

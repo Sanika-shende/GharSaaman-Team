@@ -1,0 +1,25 @@
+{
+  "name": "gharsaaman",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @gs/web",
+    "build": "npm run build -w @gs/web",
+    "start": "npm run start -w @gs/web",
+    "test": "npm test -w @gs/room-model && npm test -w @gs/web",
+    "db:setup": "npm run db:setup -w @gs/web",
+    "typecheck": "npm run typecheck -w @gs/room-model && npm run typecheck -w @gs/web",
+    "db:reset": "npm run db:reset -w @gs/web",
+    "ai:setup": "cd services/ai && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt",
+    "ai": "cd services/ai && AI_SERVICE_TOKEN=dev-ai-token .venv/bin/uvicorn app.main:app --reload --port 8000",
+    "ai:test": "cd services/ai && .venv/bin/python -m pytest -q",
+    "e2e": "npm run e2e -w @gs/web"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

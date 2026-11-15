@@ -1,0 +1,32 @@
+# Local or single-server deployment of the full stack.
+#   cp apps/web/.env.example apps/web/.env   (set SESSION_SECRET)
+#   cp services/ai/.env.example services/ai/.env
+#   docker compose up --build
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "3000:3000"
+    env_file: apps/web/.env
+    environment:
+      DATABASE_URL: file:/data/gharsaaman.db
+      UPLOAD_DIR: /data/uploads
+      AI_SERVICE_URL: http://ai:8000
+      SEED_DEMO: "1"
+    volumes:
+      - webdata:/data
+    depends_on:
+      - ai
+    restart: unless-stopped
+
+  ai:
+    build: ./services/ai
+    env_file: services/ai/.env
+    expose:
+      - "8000"
+    restart: unless-stopped
+
+volumes:
+  webdata: {}

@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+html,
+body {
+  background: #ffffff;
+  color: #101828;
+}
+body {
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.font-display {
+  font-family: Manrope, Inter, system-ui, sans-serif;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.hatch {
+  background-image: repeating-linear-gradient(45deg, rgba(185, 61, 18, 0.18) 0 6px, transparent 6px 12px);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
