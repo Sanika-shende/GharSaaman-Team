@@ -1,5 +1,5 @@
 /* GharSaaman service worker: offline shell, cached static assets and product images. */
-const VERSION = 'gs-v1';
+const VERSION = 'gs-v2';
 const SHELL = ['/', '/shop', '/design', '/studio', '/offline.html', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
