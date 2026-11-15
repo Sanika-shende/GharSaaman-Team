@@ -211,10 +211,6 @@ export function LoginForm() {
           <Button size="lg" type="submit" loading={demoLoading}>
             Sign in as {username ? username.charAt(0).toUpperCase() + username.slice(1) : 'User'}
           </Button>
-
-          <p className="text-center text-xs text-ink-4">
-            Runs entirely on frontend with localStorage. No backend API calls.
-          </p>
         </form>
       ) : (
         /* PRODUCTION MOBILE OTP FORM */
