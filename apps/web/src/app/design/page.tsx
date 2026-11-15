@@ -60,17 +60,19 @@ export default async function DesignHub() {
 }
 
 function PlanThumb({ plan }: { plan: HomePlan }) {
-  const pts = plan.walls.flatMap((w) => [w.a, w.b]);
+  const walls = plan?.walls ?? [];
+  const rooms = plan?.rooms ?? [];
+  const pts = walls.flatMap((w) => [w.a, w.b]);
   if (!pts.length) return <div className="aspect-[16/10] w-full bg-canvas" />;
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);
   const [x0, y0, x1, y1] = [Math.min(...xs) - 50, Math.min(...ys) - 50, Math.max(...xs) + 50, Math.max(...ys) + 50];
   return (
     <svg viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} className="aspect-[16/10] w-full bg-canvas">
-      {plan.rooms.map((r) => (
-        <polygon key={r.id} points={r.polygon.map((p) => `${p.x},${p.y}`).join(' ')} fill="#fff" />
+      {rooms.map((r) => (
+        <polygon key={r.id} points={(r.polygon ?? []).map((p) => `${p.x},${p.y}`).join(' ')} fill="#fff" />
       ))}
-      {plan.walls.map((w) => (
+      {walls.map((w) => (
         <line key={w.id} x1={w.a.x} y1={w.a.y} x2={w.b.x} y2={w.b.y} stroke="#344054" strokeWidth={12} />
       ))}
     </svg>

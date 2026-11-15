@@ -20,9 +20,22 @@ interface DesignRef {
 export function ProjectView({ project, initialPlan, designs, initialStyle }: { project: { id: string; name: string; coverUrl: string | null }; initialPlan: HomePlan; designs: DesignRef[]; initialStyle?: string }) {
   const router = useRouter();
   const toast = useToast();
-  const [plan, setPlan] = useState(initialPlan);
-  const [saved, setSaved] = useState(initialPlan);
-  const [sel, setSel] = useState<PlanSel>(initialPlan.rooms[0] ? { type: 'room', id: initialPlan.rooms[0].id } : null);
+  const normalizedPlan: HomePlan = useMemo(() => {
+    const raw = initialPlan || { version: 1, walls: [], rooms: [] };
+    return {
+      ...raw,
+      rooms: Array.isArray(raw.rooms) ? raw.rooms : [],
+      walls: (Array.isArray(raw.walls) ? raw.walls : []).map((w) => ({
+        ...w,
+        openings: Array.isArray(w.openings) ? w.openings : [],
+        features: Array.isArray(w.features) ? w.features : [],
+      })),
+    };
+  }, [initialPlan]);
+
+  const [plan, setPlan] = useState<HomePlan>(normalizedPlan);
+  const [saved, setSaved] = useState<HomePlan>(normalizedPlan);
+  const [sel, setSel] = useState<PlanSel>(normalizedPlan.rooms[0] ? { type: 'room', id: normalizedPlan.rooms[0].id } : null);
   const [designFor, setDesignFor] = useState<string | null>(null);
   const [name, setName] = useState(project.name);
   const [saving, setSaving] = useState(false);
@@ -202,13 +215,16 @@ function WallPanel({ wall, setWall }: { wall: Wall; setWall: (w: Wall) => void }
 
 function DesignRoomModal({ plan, roomId, projectId, initialStyle, onClose, onDone }: { plan: HomePlan; roomId: string; projectId: string; initialStyle?: string; onClose: () => void; onDone: (id: string) => void }) {
   const toast = useToast();
-  const room = plan.rooms.find((r) => r.id === roomId)!;
-  const walls = useMemo(() => roomWalls(plan, room), [plan, room]);
-  const all: { key: SurfaceKey; label: string }[] = [
-    ...walls.map((w, i) => ({ key: surfaceKey.wall(w.id), label: `${describeWall(plan, w, i)} · ${Math.round(wallLength(w) / 30.48)} ft` })),
-    { key: surfaceKey.floor(room.id), label: 'Floor' },
-    { key: surfaceKey.ceiling(room.id), label: 'Ceiling' },
-  ];
+  const room = plan.rooms.find((r) => r.id === roomId) || plan.rooms[0];
+  const walls = useMemo(() => (room ? roomWalls(plan, room) : []), [plan, room]);
+  const all: { key: SurfaceKey; label: string }[] = useMemo(() => {
+    if (!room) return [];
+    return [
+      ...walls.map((w, i) => ({ key: surfaceKey.wall(w.id), label: `${describeWall(plan, w, i)} · ${Math.round(wallLength(w) / 30.48)} ft` })),
+      { key: surfaceKey.floor(room.id), label: 'Floor' },
+      { key: surfaceKey.ceiling(room.id), label: 'Ceiling' },
+    ];
+  }, [walls, plan, room]);
   const [style, setStyle] = useState(initialStyle ?? STYLES[0].slug);
   const [budget, setBudget] = useState<'value' | 'mid' | 'premium'>('mid');
   const [whole, setWhole] = useState(true);

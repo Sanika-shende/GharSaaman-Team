@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { checkAll, computeBOQ, describeWall, roomWalls, surfaceKey, type HomePlan, type LightingPreset, type PlacedItem, type ProductLite, type RoomDesign, type SurfaceKey } from '@gs/room-model';
 import type { RoomCanvasHandle } from '@/components/three/RoomCanvas';
 import type { Selection, ViewMode } from '@/components/three/RoomScene';
@@ -55,11 +55,58 @@ const toLite = (p: ProductDTO): ProductLite => ({
   styleTags: p.styleTags,
 });
 
+class CanvasErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: Error) {
+    console.error('RoomCanvas error:', error);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex h-full w-full flex-col items-center justify-center bg-canvas p-6 text-center">
+          <p className="text-sm font-semibold text-ink">3D Canvas encountered an issue on this device</p>
+          <p className="mt-1 text-xs text-ink-3">You can still edit surfaces, furniture, and view the BOQ.</p>
+          <button
+            onClick={() => this.setState({ hasError: false })}
+            className="mt-3 rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white"
+          >
+            Retry 3D view
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function Editor({ projectId, design, initialPlan, initialScene, applyProductId }: { projectId: string; design: { id: string; name: string; version: number; shareToken: string | null; roomId: string }; initialPlan: HomePlan; initialScene: RoomDesign; applyProductId?: string }) {
   const toast = useToast();
   const canvas = useRef<RoomCanvasHandle>(null);
-  const [plan, setPlan] = useState(initialPlan);
-  const [scene, setScene] = useState(initialScene);
+  const normalizedPlan: HomePlan = useMemo(() => {
+    const raw = initialPlan || { version: 1, walls: [], rooms: [] };
+    const walls = (Array.isArray(raw.walls) ? raw.walls : []).map((w) => ({
+      ...w,
+      openings: Array.isArray(w.openings) ? w.openings : [],
+      features: Array.isArray(w.features) ? w.features : [],
+    }));
+    const rooms = Array.isArray(raw.rooms) ? raw.rooms : [];
+    return { ...raw, walls, rooms };
+  }, [initialPlan]);
+
+  const [plan, setPlan] = useState<HomePlan>(normalizedPlan);
+  const [scene, setScene] = useState<RoomDesign>(() => ({
+    roomId: design.roomId,
+    finishes: initialScene?.finishes ?? {},
+    items: initialScene?.items ?? [],
+    lighting: initialScene?.lighting ?? { preset: 'day' },
+    keep: initialScene?.keep ?? [],
+  }));
   const [past, setPast] = useState<{ plan: HomePlan; scene: RoomDesign }[]>([]);
   const [future, setFuture] = useState<{ plan: HomePlan; scene: RoomDesign }[]>([]);
   const [products, setProducts] = useState<Map<string, ProductDTO>>(new Map());
@@ -75,7 +122,23 @@ export function Editor({ projectId, design, initialPlan, initialScene, applyProd
   const [shareOpen, setShareOpen] = useState(false);
   const [applying, setApplying] = useState<string | undefined>(applyProductId);
 
-  const room = plan.rooms.find((r) => r.id === design.roomId)!;
+  const room = useMemo(() => {
+    return (
+      (plan.rooms ?? []).find((r) => r.id === design.roomId) ||
+      (plan.rooms ?? [])[0] || {
+        id: design.roomId || 'room-1',
+        name: 'Room',
+        type: 'living' as const,
+        polygon: [
+          { x: 0, y: 0 },
+          { x: 400, y: 0 },
+          { x: 400, y: 360 },
+          { x: 0, y: 360 },
+        ],
+        ceilingHeight: 300,
+      }
+    );
+  }, [plan.rooms, design.roomId]);
   const changeSeq = useRef(0);
   const dragOrigin = useRef<{ plan: HomePlan; scene: RoomDesign } | null>(null);
   const markDirty = () => {
@@ -307,7 +370,9 @@ export function Editor({ projectId, design, initialPlan, initialScene, applyProd
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(260px,52%)_1fr] lg:grid-cols-[1fr_400px] lg:grid-rows-1">
         <div className="relative min-h-0">
           {room && (
-            <RoomCanvas ref={canvas} plan={plan} room={room} scene={scene} products={products} selection={selection} onSelect={onSelect} onMoveItem={onMoveItem} view={view} focus={focus} issues={issues} />
+            <CanvasErrorBoundary>
+              <RoomCanvas ref={canvas} plan={plan} room={room} scene={scene} products={products} selection={selection} onSelect={onSelect} onMoveItem={onMoveItem} view={view} focus={focus} issues={issues} />
+            </CanvasErrorBoundary>
           )}
           {applyingProduct && (
             <div className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-3 rounded-full bg-ink px-4 py-2 text-sm text-white shadow-lg">

@@ -206,7 +206,7 @@ function Openings({ f, preset }: { f: WallFrame; preset: LightingPreset }) {
   const sky = preset === 'night' ? '#1B2440' : preset === 'golden' ? '#FFD3A1' : '#E8F1FB';
   return (
     <group>
-      {f.wall.openings.map((o) => {
+      {(f.wall.openings ?? []).map((o) => {
         const cx = o.offset + o.width / 2;
         const cy = o.sill + o.height / 2;
         const w = o.width * S;

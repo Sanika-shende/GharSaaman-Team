@@ -19,6 +19,7 @@ export function formatFtIn(cm: number): string {
 
 /** Signed area by the shoelace formula; absolute value is the polygon area in cm². */
 export function polygonArea(poly: Vec2[]): number {
+  if (!poly || poly.length < 3) return 0;
   let s = 0;
   for (let i = 0; i < poly.length; i++) {
     const p = poly[i];
@@ -29,12 +30,14 @@ export function polygonArea(poly: Vec2[]): number {
 }
 
 export function polygonPerimeter(poly: Vec2[]): number {
+  if (!poly || poly.length === 0) return 0;
   let s = 0;
   for (let i = 0; i < poly.length; i++) s += dist(poly[i], poly[(i + 1) % poly.length]);
   return s;
 }
 
 export function polygonCentroid(poly: Vec2[]): Vec2 {
+  if (!poly || poly.length === 0) return { x: 0, y: 0 };
   let x = 0;
   let y = 0;
   let a = 0;
@@ -54,6 +57,7 @@ export function polygonCentroid(poly: Vec2[]): Vec2 {
 }
 
 export function boundingBox(poly: Vec2[]) {
+  if (!poly || poly.length === 0) return { minX: 0, minY: 0, maxX: 100, maxY: 100 };
   const xs = poly.map((p) => p.x);
   const ys = poly.map((p) => p.y);
   return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
@@ -127,7 +131,7 @@ export interface WallPiece {
  */
 export function wallPieces(w: Wall, height = w.height): WallPiece[] {
   const len = wallLength(w);
-  const ops = [...w.openings]
+  const ops = [...(w.openings ?? [])]
     .map((o) => ({ ...o, offset: Math.max(0, Math.min(len - 1, o.offset)) }))
     .map((o) => ({ ...o, width: Math.min(o.width, len - o.offset) }))
     .sort((p, q) => p.offset - q.offset);
@@ -155,7 +159,7 @@ export function wallNetAreaCm2(w: Wall, height = w.height): number {
 export function coverageNetAreaCm2(w: Wall, c: { offset: number; width: number; elevation: number; height: number }): number {
   const rect = { x0: c.offset, x1: c.offset + c.width, y0: c.elevation, y1: c.elevation + c.height };
   let area = (rect.x1 - rect.x0) * (rect.y1 - rect.y0);
-  for (const o of w.openings) {
+  for (const o of (w.openings ?? [])) {
     const ox0 = Math.max(rect.x0, o.offset);
     const ox1 = Math.min(rect.x1, o.offset + o.width);
     const oy0 = Math.max(rect.y0, o.sill);
@@ -170,9 +174,10 @@ const roundPt = (p: Vec2): Vec2 => ({ x: Math.round(p.x * 10) / 10, y: Math.roun
 /**
  * Walls that bound a room: walls whose both end points lie on the room polygon boundary.
  */
-export function roomWalls(plan: HomePlan, room: Room, tol = 3): Wall[] {
+export function roomWalls(plan: HomePlan, room?: Room | null, tol = 3): Wall[] {
+  if (!room || !Array.isArray(room.polygon) || !room.polygon.length) return [];
   const onEdge = (p: Vec2) => room.polygon.some((q, i) => distToSegment(p, q, room.polygon[(i + 1) % room.polygon.length]) <= tol);
-  return plan.walls.filter((w) => onEdge(w.a) && onEdge(w.b) && wallLength(w) > tol);
+  return (plan.walls ?? []).filter((w) => onEdge(w.a) && onEdge(w.b) && wallLength(w) > tol);
 }
 
 let idCounter = 0;
@@ -212,8 +217,8 @@ export function addRoomFromPolygon(
         id: i === 0 ? w.id : newId('w'),
         a: roundPt(pointAlongWall(w, s0)),
         b: roundPt(pointAlongWall(w, s1)),
-        openings: w.openings.filter((o) => o.offset >= s0 - tol && o.offset < s1).map((o) => ({ ...o, offset: o.offset - s0 })),
-        features: w.features.filter((f) => f.offset >= s0 - tol && f.offset < s1).map((f) => ({ ...f, offset: f.offset - s0 })),
+        openings: (w.openings ?? []).filter((o) => o.offset >= s0 - tol && o.offset < s1).map((o) => ({ ...o, offset: o.offset - s0 })),
+        features: (w.features ?? []).filter((f) => f.offset >= s0 - tol && f.offset < s1).map((f) => ({ ...f, offset: f.offset - s0 })),
       });
     }
   }
@@ -263,8 +268,9 @@ export function parseSurfaceKey(k: SurfaceKey): { kind: 'wall' | 'floor' | 'ceil
 /** Name a wall by what is on it when the user has not named it. */
 export function describeWall(plan: HomePlan, w: Wall, index: number): string {
   if (w.name) return w.name;
-  if (w.openings.some((o) => o.kind === 'window')) return `Window wall ${index + 1}`;
-  if (w.openings.some((o) => o.kind === 'door')) return `Door wall ${index + 1}`;
+  const openings = w.openings ?? [];
+  if (openings.some((o) => o.kind === 'window')) return `Window wall ${index + 1}`;
+  if (openings.some((o) => o.kind === 'door')) return `Door wall ${index + 1}`;
   return `Wall ${index + 1}`;
 }
 

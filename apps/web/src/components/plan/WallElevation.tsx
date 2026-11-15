@@ -22,10 +22,13 @@ export function WallElevation({ wall, height, coverage, onWallChange, onCoverage
   const y = (up: number) => pad + height - up; // svg y from height above floor
 
   const toWall = (e: React.PointerEvent) => {
-    const pt = svg.current!.createSVGPoint();
+    if (!svg.current) return { x: 0, up: 0 };
+    const pt = svg.current.createSVGPoint();
     pt.x = e.clientX;
     pt.y = e.clientY;
-    const p = pt.matrixTransform(svg.current!.getScreenCTM()!.inverse());
+    const ctm = svg.current.getScreenCTM();
+    if (!ctm) return { x: 0, up: 0 };
+    const p = pt.matrixTransform(ctm.inverse());
     return { x: p.x - pad, up: pad + height - p.y };
   };
 
@@ -36,13 +39,15 @@ export function WallElevation({ wall, height, coverage, onWallChange, onCoverage
     if (!drag) return;
     const p = toWall(e);
     if (drag.kind === 'opening') {
-      const o = wall.openings.find((x) => x.id === drag.id)!;
+      const o = (wall.openings ?? []).find((x) => x.id === drag.id);
+      if (!o) return;
       const offset = r5(clamp(p.x - drag.dx, 0, len - o.width));
       const sill = o.kind === 'door' ? 0 : r5(clamp(p.up - drag.dy, 0, height - o.height));
-      onWallChange?.({ ...wall, openings: wall.openings.map((x) => (x.id === o.id ? { ...x, offset, sill } : x)) });
+      onWallChange?.({ ...wall, openings: (wall.openings ?? []).map((x) => (x.id === o.id ? { ...x, offset, sill } : x)) });
     } else if (drag.kind === 'feature') {
-      const f = wall.features.find((x) => x.id === drag.id)!;
-      onWallChange?.({ ...wall, features: wall.features.map((x) => (x.id === f.id ? { ...x, offset: r5(clamp(p.x - drag.dx, 0, len - f.width)), elevation: r5(clamp(p.up - drag.dy, 0, height - f.height)) } : x)) });
+      const f = (wall.features ?? []).find((x) => x.id === drag.id);
+      if (!f) return;
+      onWallChange?.({ ...wall, features: (wall.features ?? []).map((x) => (x.id === f.id ? { ...x, offset: r5(clamp(p.x - drag.dx, 0, len - f.width)), elevation: r5(clamp(p.up - drag.dy, 0, height - f.height)) } : x)) });
     } else if (drag.kind === 'cov') {
       const c = { ...drag.c0 };
       const dx = p.x - drag.start.x;
@@ -66,21 +71,21 @@ export function WallElevation({ wall, height, coverage, onWallChange, onCoverage
     setDrag(d);
   };
 
-  const selected = wall.openings.find((o) => o.id === sel);
-  const selectedF = wall.features.find((f) => f.id === sel);
+  const selected = (wall.openings ?? []).find((o) => o.id === sel);
+  const selectedF = (wall.features ?? []).find((f) => f.id === sel);
   const font = Math.max(10, len / 40);
 
   function addOpening(kind: Opening['kind']) {
     const width = kind === 'door' ? 90 : 120;
     const o: Opening = { id: newId('o'), kind, offset: Math.max(0, Math.round(len / 2 - width / 2)), width, height: kind === 'door' ? 210 : 120, sill: kind === 'door' ? 0 : 90 };
-    onWallChange?.({ ...wall, openings: [...wall.openings, o] });
+    onWallChange?.({ ...wall, openings: [...(wall.openings ?? []), o] });
     setSel(o.id);
   }
   function addFeature(kind: WallFeatureKind) {
     const presets: Record<WallFeatureKind, [number, number, number]> = { beam: [len, 45, height - 45], column: [45, height, 0], switchboard: [20, 12, 110], socket: [10, 8, 30], ac: [100, 30, height - 50], pipe: [10, height, 0] };
     const [w, h, el] = presets[kind];
     const f = { id: newId('f'), kind, offset: kind === 'beam' ? 0 : Math.round(len / 2 - w / 2), width: w, height: h, elevation: el };
-    onWallChange?.({ ...wall, features: [...wall.features, f] });
+    onWallChange?.({ ...wall, features: [...(wall.features ?? []), f] });
     setSel(f.id);
   }
 
@@ -125,7 +130,7 @@ export function WallElevation({ wall, height, coverage, onWallChange, onCoverage
             </text>
           </g>
         )}
-        {wall.features.map((f) => (
+        {(wall.features ?? []).map((f) => (
           <g key={f.id} onPointerDown={(e) => { setSel(f.id); const p = toWall(e); start({ kind: 'feature', id: f.id, dx: p.x - f.offset, dy: p.up - f.elevation })(e); }} className={editable ? 'cursor-move' : ''}>
             <rect x={pad + f.offset} y={y(f.elevation + f.height)} width={f.width} height={f.height} fill={f.kind === 'beam' || f.kind === 'column' ? '#D0D5DD' : f.kind === 'ac' ? '#FFFFFF' : '#F2F4F7'} stroke={sel === f.id ? '#B93D12' : '#667085'} strokeWidth={sel === f.id ? 3 : 1.5} strokeDasharray={f.kind === 'beam' || f.kind === 'column' ? '6 4' : undefined} />
             <text x={pad + f.offset + f.width / 2} y={y(f.elevation + f.height / 2) + font / 3} textAnchor="middle" fontSize={font * 0.8} fill="#475467" pointerEvents="none">
@@ -133,7 +138,7 @@ export function WallElevation({ wall, height, coverage, onWallChange, onCoverage
             </text>
           </g>
         ))}
-        {wall.openings.map((o) => (
+        {(wall.openings ?? []).map((o) => (
           <g key={o.id} onPointerDown={(e) => { setSel(o.id); const p = toWall(e); start({ kind: 'opening', id: o.id, dx: p.x - o.offset, dy: p.up - o.sill })(e); }} className={editable ? 'cursor-move' : ''}>
             <rect x={pad + o.offset} y={y(o.sill + o.height)} width={o.width} height={o.height} fill={o.kind === 'window' ? '#E8F1FB' : o.kind === 'door' ? '#E9DDD0' : '#FFFFFF'} stroke={sel === o.id ? '#B93D12' : '#344054'} strokeWidth={sel === o.id ? 3 : 2} />
             {o.kind === 'window' && <line x1={pad + o.offset + o.width / 2} y1={y(o.sill + o.height)} x2={pad + o.offset + o.width / 2} y2={y(o.sill)} stroke="#344054" strokeWidth={1.5} />}

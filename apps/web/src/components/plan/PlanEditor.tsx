@@ -66,7 +66,7 @@ export function PlanEditor({ plan, onChange, selection, onSelect, backgroundUrl,
   const [newRoom, setNewRoom] = useState({ name: 'Room', type: 'living' });
 
   const bb = useMemo(() => {
-    const pts = plan.walls.flatMap((w) => [w.a, w.b]);
+    const pts = (plan.walls ?? []).flatMap((w) => [w.a, w.b]);
     if (!pts.length) return { minX: -100, minY: -100, maxX: 900, maxY: 700 };
     const b = boundingBox(pts);
     return { minX: b.minX - 150, minY: b.minY - 150, maxX: b.maxX + 150, maxY: b.maxY + 150 };
@@ -75,12 +75,14 @@ export function PlanEditor({ plan, onChange, selection, onSelect, backgroundUrl,
   useEffect(() => {
     setView({ x: bb.minX, y: bb.minY, w: bb.maxX - bb.minX, h: bb.maxY - bb.minY });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan.rooms.length === 0]);
+  }, [(plan.rooms ?? []).length === 0]);
   const panRef = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
 
   const toPlan = useCallback(
     (e: { clientX: number; clientY: number }): Vec2 => {
-      const r = svg.current!.getBoundingClientRect();
+      if (!svg.current) return { x: 0, y: 0 };
+      const r = svg.current.getBoundingClientRect();
+      if (!r.width || !r.height) return { x: 0, y: 0 };
       const sx = view.w / r.width;
       const sy = view.h / r.height;
       const s = Math.max(sx, sy);
@@ -94,7 +96,7 @@ export function PlanEditor({ plan, onChange, selection, onSelect, backgroundUrl,
   const snapPt = useCallback(
     (p: Vec2, from?: Vec2) => {
       // snap to existing corners first
-      for (const w of plan.walls) for (const c of [w.a, w.b]) if (dist(c, p) < 15) return { ...c };
+      for (const w of (plan.walls ?? [])) for (const c of [w.a, w.b]) if (dist(c, p) < 15) return { ...c };
       const g = { x: snap(p.x, GRID), y: snap(p.y, GRID) };
       return from ? snapOrtho(from, g) : g;
     },
@@ -104,7 +106,7 @@ export function PlanEditor({ plan, onChange, selection, onSelect, backgroundUrl,
   const nearestWall = useCallback(
     (p: Vec2) => {
       let best: { wall: Wall; offset: number; d: number } | null = null;
-      for (const w of plan.walls) {
+      for (const w of (plan.walls ?? [])) {
         const pr = projectOnWall(p, w);
         if (pr.distance < 40 && (!best || pr.distance < best.d)) best = { wall: w, offset: pr.offset, d: pr.distance };
       }
@@ -140,9 +142,9 @@ export function PlanEditor({ plan, onChange, selection, onSelect, backgroundUrl,
     const width = kind === 'door' ? 90 : 150;
     const offset = Math.max(0, Math.min(len - width, Math.round(hit.offset - width / 2)));
     const o: Opening = { id: newId('o'), kind, offset, width, height: kind === 'door' ? 210 : 135, sill: kind === 'door' ? 0 : 90, swing: kind === 'door' ? 'left' : undefined };
-    const clash = w.openings.some((x) => offset < x.offset + x.width && x.offset < offset + width);
+    const clash = (w.openings ?? []).some((x) => offset < x.offset + x.width && x.offset < offset + width);
     if (clash) return;
-    onChange({ ...plan, walls: plan.walls.map((x) => (x.id === w.id ? { ...x, openings: [...x.openings, o] } : x)) });
+    onChange({ ...plan, walls: plan.walls.map((x) => (x.id === w.id ? { ...x, openings: [...(x.openings ?? []), o] } : x)) });
     onSelect({ type: 'opening', wallId: w.id, id: o.id });
   }
 
@@ -167,7 +169,9 @@ export function PlanEditor({ plan, onChange, selection, onSelect, backgroundUrl,
 
   const onPointerMove = (e: React.PointerEvent) => {
     if (panRef.current) {
-      const r = svg.current!.getBoundingClientRect();
+      if (!svg.current) return;
+      const r = svg.current.getBoundingClientRect();
+      if (!r.width || !r.height) return;
       const s = Math.max(view.w / r.width, view.h / r.height);
       setView((v) => ({ ...v, x: panRef.current!.vx - (e.clientX - panRef.current!.x) * s, y: panRef.current!.vy - (e.clientY - panRef.current!.y) * s }));
       return;
@@ -268,7 +272,8 @@ export function PlanEditor({ plan, onChange, selection, onSelect, backgroundUrl,
             // eslint-disable-next-line jsx-a11y/alt-text
             nat && <image href={backgroundUrl} x={0} y={0} width={bgWidthCm} height={(bgWidthCm * nat.h) / nat.w} opacity={bgOpacity} preserveAspectRatio="none" pointerEvents="none" />
           )}
-          {plan.rooms.map((r) => {
+          {(plan.rooms ?? []).map((r) => {
+            if (!r || !Array.isArray(r.polygon) || !r.polygon.length) return null;
             const c = polygonCentroid(r.polygon);
             const sel = selection?.type === 'room' && selection.id === r.id;
             return (
@@ -283,7 +288,7 @@ export function PlanEditor({ plan, onChange, selection, onSelect, backgroundUrl,
               </g>
             );
           })}
-          {plan.walls.map((w) => {
+          {(plan.walls ?? []).map((w) => {
             const sel = selection?.type === 'wall' && selection.id === w.id;
             const ang = (wallAngle(w) * 180) / Math.PI;
             const len = wallLength(w);
@@ -305,7 +310,7 @@ export function PlanEditor({ plan, onChange, selection, onSelect, backgroundUrl,
                   }}
                   className={tool === 'select' ? 'cursor-pointer' : ''}
                 />
-                {w.openings.map((o) => {
+                {(w.openings ?? []).map((o) => {
                   const p0 = pointAlongWall(w, o.offset);
                   const p1 = pointAlongWall(w, o.offset + o.width);
                   const osel = selection?.type === 'opening' && selection.id === o.id;
