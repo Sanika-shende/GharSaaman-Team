@@ -14,5 +14,6 @@ apps/web/test/e2e/shots
 
 .vercel
 .env*
+!.env.example
 cloudflared.exe
 *.tsbuildinfo
