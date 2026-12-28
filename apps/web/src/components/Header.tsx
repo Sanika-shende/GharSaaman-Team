@@ -11,9 +11,6 @@ export async function Header() {
     { href: '/design', label: 'Design' },
     { href: '/studio', label: 'AI Studio' },
     { href: '/shop', label: 'Shop' },
-    ...(user?.role === 'DESIGNER' || user?.role === 'ADMIN' ? [{ href: '/pro', label: 'Pro' }] : []),
-    ...(user?.role === 'SELLER' ? [{ href: '/seller', label: 'Seller' }] : []),
-    ...(user?.role === 'ADMIN' ? [{ href: '/admin', label: 'Admin' }] : []),
   ];
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
@@ -37,3 +34,4 @@ export async function Header() {
     </header>
   );
 }
+
