@@ -17,3 +17,5 @@ apps/web/test/e2e/shots
 !.env.example
 cloudflared.exe
 *.tsbuildinfo
+.venv-ai/
+seed.sqlite

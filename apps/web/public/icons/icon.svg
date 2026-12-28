@@ -1,1 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#B93D12"/><path d="M128 250l128-100 128 100v134H128z" fill="none" stroke="#fff" stroke-width="34" stroke-linejoin="round"/><rect x="226" y="300" width="60" height="84" rx="6" fill="#fff"/></svg>
+export const viewport: Viewport = { themeColor: '#173D2B', width: 'device-width', initialScale: 1, viewportFit: 'cover' };

@@ -25,7 +25,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     name: 'Platform Admin',
     phone: '9999999999',
     email: 'admin@gharsaaman.com',
-    dashboard: '/admin',
+    dashboard: '/',
     description: 'Admin Portal (product approval queue, seller KYC, payouts)',
   },
   {
@@ -36,7 +36,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     name: 'Rohit (GharSaaman Originals)',
     phone: '9888888888',
     email: 'seller@gharsaaman.com',
-    dashboard: '/seller',
+    dashboard: '/',
     description: 'Seller Hub (manage inventory, 3D listings, pack & ship orders)',
   },
   {
@@ -47,7 +47,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     name: 'Priya Sharma',
     phone: '9666666666',
     email: 'priya@example.com',
-    dashboard: '/account',
+    dashboard: '/',
     description: 'Customer Account (3D room designs, shopping cart, orders)',
   },
   {
@@ -60,7 +60,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     email: 'meera@example.com',
     dashboard: '/pro',
     description: 'Pro Workspace (client directory, 3D room proposals, design fees)',
-  },
+  }, 
 ];
 
 const STORAGE_KEY = 'gs_demo_user';
